@@ -196,3 +196,10 @@ func TestCoreCommand(t *testing.T) {
 		test("unknown_command", "STREAM", version+errorString, true)
 	})
 }
+
+func TestCoreQuitEmbedded(t *testing.T) {
+	call := Calls.Get("core/quit")
+	require.NotNil(t, call)
+	_, err := call.Fn(context.Background(), Params{})
+	require.ErrorContains(t, err, "unavailable when rclone is embedded")
+}

@@ -2,7 +2,10 @@
 
 package sftp
 
-import "sync"
+import (
+	"fmt"
+	"sync"
+)
 
 // stringLock locks for string IDs passed in
 type stringLock struct {
@@ -35,15 +38,15 @@ func (l *stringLock) Lock(ID string) {
 	l.mu.Unlock()
 }
 
-// Unlock unlocks on the id passed in.  Will panic if Lock with the
-// given id wasn't called first.
-func (l *stringLock) Unlock(ID string) {
+// Unlock unlocks the ID or returns an error if it is not locked.
+func (l *stringLock) Unlock(ID string) error {
 	l.mu.Lock()
+	defer l.mu.Unlock()
 	ch, ok := l.locks[ID]
 	if !ok {
-		panic("stringLock: Unlock before Lock")
+		return fmt.Errorf("cannot unlock %q before locking it", ID)
 	}
 	close(ch)
 	delete(l.locks, ID)
-	l.mu.Unlock()
+	return nil
 }

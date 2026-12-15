@@ -143,7 +143,6 @@ func StreamTypes(r io.Reader, set Set) (map[Type]string, error) {
 }
 
 // String returns a string representation of the hash type.
-// The function will panic if the hash type is unknown.
 func (h Type) String() string {
 	if h == None {
 		return "none"
@@ -151,7 +150,7 @@ func (h Type) String() string {
 	if hash := type2hash[h]; hash != nil {
 		return hash.name
 	}
-	panic(fmt.Sprintf("internal error: unknown hash type: 0x%x", int(h)))
+	return fmt.Sprintf("unknown hash type 0x%x", int(h))
 }
 
 // Set a Type from a flag.
@@ -189,7 +188,7 @@ func fromTypes(set Set) (map[Type]hash.Hash, error) {
 	for _, t := range set.Array() {
 		hash := type2hash[t]
 		if hash == nil {
-			panic(fmt.Sprintf("internal error: Unsupported hash type %v", t))
+			return nil, fmt.Errorf("unsupported hash type %v", t)
 		}
 		hashers[t] = hash.newFunc()
 	}
@@ -222,10 +221,16 @@ type MultiHasher struct {
 func NewMultiHasher() *MultiHasher {
 	h, err := NewMultiHasherTypes(Supported())
 	if err != nil {
-		panic("internal error: could not create multihasher")
+		return &MultiHasher{w: errorWriter{err}}
 	}
 	return h
 }
+
+// errorWriter keeps the constructor signature while returning initialization
+// errors through MultiHasher.Write.
+type errorWriter struct{ err error }
+
+func (w errorWriter) Write([]byte) (int, error) { return 0, w.err }
 
 // NewMultiHasherTypes will return a hash writer that will write
 // the requested hash types.

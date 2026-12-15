@@ -58,11 +58,8 @@ func (gl genericList) string(sep rune) string {
 	var buf bytes.Buffer
 	w := csv.NewWriter(&buf)
 	w.Comma = sep
-	err := w.Write(gl)
-	if err != nil {
-		// can only happen if w.Comma is invalid
-		panic(err)
-	}
+	// The list types supply valid delimiters and bytes.Buffer cannot fail.
+	_ = w.Write(gl)
 	w.Flush()
 	return string(bytes.TrimSpace(buf.Bytes()))
 }

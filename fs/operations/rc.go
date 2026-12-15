@@ -345,7 +345,7 @@ func rcSingleCommand(ctx context.Context, in rc.Params, name string, noRemote bo
 		}
 		return nil, SetTierFile(ctx, o, tier)
 	}
-	panic("unknown rcSingleCommand type")
+	return nil, fmt.Errorf("unknown operation %q", name)
 }
 
 func init() {

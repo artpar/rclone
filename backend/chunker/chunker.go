@@ -320,7 +320,10 @@ func NewFs(ctx context.Context, name, rpath string, m configmap.Mapper) (fs.Fs, 
 	// detects a composite file because it finds the first chunk!
 	// (yet can't satisfy fstest.CheckListing, will ignore)
 	if err == nil && !f.useMeta {
-		firstChunkPath := f.makeChunkName(remotePath, 0, "", "")
+		firstChunkPath, nameErr := f.makeChunkName(remotePath, 0, "", "")
+		if nameErr != nil {
+			return nil, nameErr
+		}
 		newBase, testErr := cache.Get(ctx, baseName+firstChunkPath)
 		if testErr == fs.ErrorIsFile {
 			f.base = newBase
@@ -557,7 +560,7 @@ func (f *Fs) setChunkNameFormat(pattern string) error {
 //
 // xactID is a transaction identifier. Empty xactID denotes active chunk,
 // otherwise temporary chunk name is produced.
-func (f *Fs) makeChunkName(filePath string, chunkNo int, ctrlType, xactID string) string {
+func (f *Fs) makeChunkName(filePath string, chunkNo int, ctrlType, xactID string) (string, error) {
 	dir, parentName := path.Split(filePath)
 	var name, tempSuffix string
 	switch {
@@ -566,15 +569,15 @@ func (f *Fs) makeChunkName(filePath string, chunkNo int, ctrlType, xactID string
 	case chunkNo < 0 && ctrlTypeRegexp.MatchString(ctrlType):
 		name = fmt.Sprintf(f.ctrlNameFmt, parentName, ctrlType)
 	default:
-		panic("makeChunkName: invalid argument") // must not produce something we can't consume
+		return "", errors.New("invalid chunk number or control type")
 	}
 	if xactID != "" {
 		tempSuffix = fmt.Sprintf(tempSuffixFormat, xactID)
 		if !tempSuffixRegexp.MatchString(tempSuffix) {
-			panic("makeChunkName: invalid argument")
+			return "", errors.New("invalid chunk transaction ID")
 		}
 	}
-	return dir + name + tempSuffix
+	return dir + name + tempSuffix, nil
 }
 
 // parseChunkName checks whether given file path belongs to
@@ -692,7 +695,10 @@ func (f *Fs) newXactID(ctx context.Context, filePath string) (xactID string, err
 		if filePath == "" {
 			return
 		}
-		probeChunk := f.makeChunkName(filePath, 0, "", xactID)
+		probeChunk, nameErr := f.makeChunkName(filePath, 0, "", xactID)
+		if nameErr != nil {
+			return "", nameErr
+		}
 		_, probeErr := f.base.NewObject(ctx, probeChunk)
 		if probeErr != nil {
 			return
@@ -1028,6 +1034,9 @@ func (f *Fs) scanObject(ctx context.Context, remote string, quickScan bool) (fs.
 // readMetadata will attempt to parse object as composite with fallback
 // to non-chunked representation if the attempt fails.
 func (o *Object) readMetadata(ctx context.Context) error {
+	if o.mainChunk() == nil {
+		return fmt.Errorf("%q has no chunks", o.remote)
+	}
 	// return quickly if metadata is absent or has been already cached
 	if !o.f.useMeta {
 		o.isFull = true
@@ -1043,6 +1052,9 @@ func (o *Object) readMetadata(ctx context.Context) error {
 
 	// validate metadata
 	metaObject := o.main
+	if metaObject == nil {
+		return fmt.Errorf("%q is missing metadata", o.remote)
+	}
 	if metaObject.Size() > maxMetadataSize {
 		if o.unsure {
 			// this is not metadata but a foreign object
@@ -1189,7 +1201,10 @@ func (f *Fs) put(
 			return nil, ErrChunkOverflow
 		}
 
-		tempRemote := f.makeChunkName(baseRemote, c.chunkNo, "", xactID)
+		tempRemote, err := f.makeChunkName(baseRemote, c.chunkNo, "", xactID)
+		if err != nil {
+			return nil, err
+		}
 		size := min(c.sizeLeft, c.chunkSize)
 		savedReadCount := c.readCount
 
@@ -1293,7 +1308,10 @@ func (f *Fs) put(
 	if !f.useNoRename {
 		// The transaction suffix will be removed for backends with quick rename operations
 		for chunkNo, chunk := range c.chunks {
-			chunkRemote := f.makeChunkName(baseRemote, chunkNo, "", "")
+			chunkRemote, err := f.makeChunkName(baseRemote, chunkNo, "", "")
+			if err != nil {
+				return nil, err
+			}
 			chunkMoved, errMove := f.baseMove(ctx, chunk, chunkRemote, delFailed)
 			if errMove != nil {
 				return nil, errMove
@@ -2029,7 +2047,9 @@ func (o *Object) addChunk(chunk fs.Object, chunkNo int) error {
 // validate verifies the object internals and updates total size
 func (o *Object) validate() error {
 	if !o.isComposite() {
-		_ = o.mainChunk() // verify that single wrapped chunk exists
+		if o.mainChunk() == nil {
+			return fmt.Errorf("%q has no chunks", o.remote)
+		}
 		return nil
 	}
 
@@ -2073,15 +2093,15 @@ func (f *Fs) newObject(remote string, main fs.Object, chunks []fs.Object) *Objec
 // - a wrapped object for non-chunked files
 // - meta object for chunked files with metadata
 // - first chunk for chunked files without metadata
-// Never returns nil.
+// Returns nil if the object has no chunks.
 func (o *Object) mainChunk() fs.Object {
 	if o.main != nil {
 		return o.main // meta object or non-chunked wrapped file
 	}
-	if o.chunks != nil {
+	if len(o.chunks) != 0 {
 		return o.chunks[0] // first chunk of a chunked composite file
 	}
-	panic("invalid chunked object") // very unlikely
+	return nil
 }
 
 func (o *Object) isComposite() bool {
@@ -2111,17 +2131,24 @@ func (o *Object) Size() int64 {
 	if o.isComposite() {
 		return o.size // total size of data chunks in a composite file
 	}
-	return o.mainChunk().Size() // size of wrapped non-chunked file
+	if chunk := o.mainChunk(); chunk != nil {
+		return chunk.Size()
+	}
+	return -1
 }
 
 // Storable returns whether object is storable
 func (o *Object) Storable() bool {
-	return o.mainChunk().Storable()
+	chunk := o.mainChunk()
+	return chunk != nil && chunk.Storable()
 }
 
 // ModTime returns the modification time of the file
 func (o *Object) ModTime(ctx context.Context) time.Time {
-	return o.mainChunk().ModTime(ctx)
+	if chunk := o.mainChunk(); chunk != nil {
+		return chunk.ModTime(ctx)
+	}
+	return time.Time{}
 }
 
 // SetModTime sets the modification time of the file
@@ -2346,7 +2373,7 @@ func (f *Fs) wrapInfo(src fs.ObjectInfo, newRemote string, totalSize int64) *Obj
 // Fs returns read only access to the Fs that this object is part of
 func (oi *ObjectInfo) Fs() fs.Info {
 	if oi.fs == nil {
-		panic("stub ObjectInfo")
+		return oi.src.Fs()
 	}
 	return oi.fs
 }

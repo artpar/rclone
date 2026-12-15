@@ -79,11 +79,11 @@ func initCoders() {
 			}
 			data, err := base64.URLEncoding.DecodeString(dataString)
 			if err != nil {
-				panic(err)
+				continue
 			}
 			s, _, err := huff0.ReadTable(data, nil)
 			if err != nil {
-				panic(err)
+				continue
 			}
 
 			// We want to save at least len(in) >> 5

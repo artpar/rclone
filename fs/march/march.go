@@ -290,11 +290,21 @@ func (m *March) matchListings(srcChan, dstChan <-chan fs.DirEntry, srcOnly, dstO
 		// Reload src and dst if needed - we set them to nil if used
 		if src == nil {
 			src = <-srcChan
-			srcName = m.key(src)
+			switch src.(type) {
+			case nil, fs.Object, fs.Directory:
+				srcName = m.key(src)
+			default:
+				return fmt.Errorf("unexpected directory entry type %T in src", src)
+			}
 		}
 		if dst == nil {
 			dst = <-dstChan
-			dstName = m.key(dst)
+			switch dst.(type) {
+			case nil, fs.Object, fs.Directory:
+				dstName = m.key(dst)
+			default:
+				return fmt.Errorf("unexpected directory entry type %T in dst", dst)
+			}
 		}
 		if src == nil && dst == nil {
 			break
@@ -306,7 +316,7 @@ func (m *March) matchListings(srcChan, dstChan <-chan fs.DirEntry, srcOnly, dstO
 				continue
 			} else if srcName < srcPrevName {
 				// this should never happen since we sort the listings
-				panic("Out of order listing in source")
+				return fmt.Errorf("out of order listing in source: %q after %q", srcName, srcPrevName)
 			}
 		}
 		if dst != nil && dstPrev != nil {
@@ -316,7 +326,7 @@ func (m *March) matchListings(srcChan, dstChan <-chan fs.DirEntry, srcOnly, dstO
 				continue
 			} else if dstName < dstPrevName {
 				// this should never happen since we sort the listings
-				panic("Out of order listing in destination")
+				return fmt.Errorf("out of order listing in destination: %q after %q", dstName, dstPrevName)
 			}
 		}
 		switch {
@@ -472,6 +482,17 @@ func (m *March) processJob(job listDirJob) ([]listDirJob, error) {
 		}
 	})
 	if err != nil {
+		// Listing producers may still be writing to both channels. Drain them
+		// concurrently so the workers can finish before returning the error.
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for range srcChan {
+			}
+		}()
+		for range dstChan {
+		}
+		wg.Wait()
 		return nil, err
 	}
 

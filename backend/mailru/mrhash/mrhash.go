@@ -20,7 +20,6 @@ const (
 	// Size of the checksum in bytes.
 	Size        = sha1.Size
 	startString = "mrCloud"
-	hashError   = "hash function returned error"
 )
 
 // Global errors
@@ -51,7 +50,7 @@ func New() hash.Hash {
 func (d *digest) Write(p []byte) (n int, err error) {
 	n, err = d.sha.Write(p)
 	if err != nil {
-		panic(hashError)
+		return n, err
 	}
 	d.total += n
 	if d.total <= Size {
@@ -75,7 +74,7 @@ func (d *digest) Sum(b []byte) []byte {
 		_, err = copy.Write([]byte(endString))
 	}
 	if err != nil {
-		panic(hashError)
+		return b
 	}
 	return copy.Sum(b)
 }

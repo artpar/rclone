@@ -23,8 +23,9 @@ var (
 
 // BinWriter is a binary protocol writer
 type BinWriter struct {
-	b *bytes.Buffer // growing byte buffer
-	a []byte        // temporary buffer for next varint
+	b   *bytes.Buffer // growing byte buffer
+	a   []byte        // temporary buffer for next varint
+	err error         // first invalid field
 }
 
 // NewBinWriter creates a binary protocol helper
@@ -45,10 +46,14 @@ func (w *BinWriter) Reader() io.Reader {
 	return bytes.NewReader(w.b.Bytes())
 }
 
+// Error reports the first invalid field written.
+func (w *BinWriter) Error() error { return w.err }
+
 // WritePu16 writes a short as unsigned varint
 func (w *BinWriter) WritePu16(val int) {
 	if val < 0 || val > 65535 {
-		panic(fmt.Sprintf("Invalid UInt16 %v", val))
+		w.setError(fmt.Errorf("invalid UInt16 %v", val))
+		return
 	}
 	w.WritePu64(int64(val))
 }
@@ -56,7 +61,8 @@ func (w *BinWriter) WritePu16(val int) {
 // WritePu32 writes a signed long as unsigned varint
 func (w *BinWriter) WritePu32(val int64) {
 	if val < 0 || val > 4294967295 {
-		panic(fmt.Sprintf("Invalid UInt32 %v", val))
+		w.setError(fmt.Errorf("invalid UInt32 %v", val))
+		return
 	}
 	w.WritePu64(val)
 }
@@ -64,7 +70,8 @@ func (w *BinWriter) WritePu32(val int64) {
 // WritePu64 writes an unsigned (actually, signed) long as unsigned varint
 func (w *BinWriter) WritePu64(val int64) {
 	if val < 0 {
-		panic(fmt.Sprintf("Invalid UInt64 %v", val))
+		w.setError(fmt.Errorf("invalid UInt64 %v", val))
+		return
 	}
 	w.b.Write(w.a[:binary.PutUvarint(w.a, uint64(val))])
 }
@@ -91,6 +98,12 @@ func (w *BinWriter) Write(buf []byte) {
 func (w *BinWriter) WriteWithLength(buf []byte) {
 	w.WritePu64(int64(len(buf)))
 	w.b.Write(buf)
+}
+
+func (w *BinWriter) setError(err error) {
+	if w.err == nil {
+		w.err = err
+	}
 }
 
 // BinReader is a binary protocol reader helper
@@ -120,17 +133,11 @@ func (r *BinReader) Error() error {
 
 // check() keeps the first error encountered in a stream
 func (r *BinReader) check(err error) bool {
-	if err == nil {
-		return true
+	if r.err != nil {
+		return false
 	}
-	if r.err == nil {
-		// keep the first error
-		r.err = err
-	}
-	if err != io.EOF {
-		panic(fmt.Sprintf("Error parsing response: %v", err))
-	}
-	return false
+	r.err = err
+	return err == nil
 }
 
 // ReadByteAsInt reads a single byte as uint32, returns -1 for EOF or errors
@@ -175,16 +182,26 @@ func (r *BinReader) ReadPu32() int64 {
 }
 
 // ReadNBytes reads given number of bytes, returns invalid data for EOF or errors
-func (r *BinReader) ReadNBytes(len int) []byte {
-	buf := make([]byte, len)
-	n, err := r.b.Read(buf)
-	if r.check(err) {
-		return buf
+func (r *BinReader) ReadNBytes(length int) []byte {
+	if r.err != nil || !r.checkLength(length) {
+		return nil
 	}
-	if n != len {
-		r.check(ErrorPrematureEOF)
+	var buf bytes.Buffer
+	n, err := io.CopyN(&buf, r.b, int64(length))
+	if err == io.EOF && n != int64(length) {
+		err = ErrorPrematureEOF
 	}
-	return buf
+	if !r.check(err) {
+		return nil
+	}
+	return buf.Bytes()
+}
+
+func (r *BinReader) checkLength(length int) bool {
+	if length < 0 {
+		return r.check(ErrorInvalidLength)
+	}
+	return true
 }
 
 // ReadBytesByLength reads buffer length and its bytes
@@ -204,13 +221,8 @@ func (r *BinReader) ReadString() string {
 		r.check(ErrorInvalidLength)
 		return ""
 	}
-	buf := make([]byte, len-1)
-	n, err := r.b.Read(buf)
-	if !r.check(err) {
-		return ""
-	}
-	if n != len-1 {
-		r.check(ErrorPrematureEOF)
+	buf := r.ReadNBytes(len - 1)
+	if r.Error() != nil {
 		return ""
 	}
 	zeroByte, err := r.b.ReadByte()

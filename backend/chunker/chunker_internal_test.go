@@ -92,19 +92,14 @@ func testChunkNameFormat(t *testing.T, f *Fs) {
 	}
 
 	assertMakeName := func(wantChunkName, mainName string, chunkNo int, ctrlType, xactID string) {
-		gotChunkName := ""
-		assert.NotPanics(t, func() {
-			gotChunkName = f.makeChunkName(mainName, chunkNo, ctrlType, xactID)
-		}, "makeChunkName(%q,%d,%q,%q) must not panic", mainName, chunkNo, ctrlType, xactID)
-		if gotChunkName != "" {
-			assert.Equal(t, wantChunkName, gotChunkName)
-		}
+		gotChunkName, err := f.makeChunkName(mainName, chunkNo, ctrlType, xactID)
+		require.NoError(t, err)
+		assert.Equal(t, wantChunkName, gotChunkName)
 	}
 
-	assertMakeNamePanics := func(mainName string, chunkNo int, ctrlType, xactID string) {
-		assert.Panics(t, func() {
-			_ = f.makeChunkName(mainName, chunkNo, ctrlType, xactID)
-		}, "makeChunkName(%q,%d,%q,%q) should panic", mainName, chunkNo, ctrlType, xactID)
+	assertInvalidName := func(mainName string, chunkNo int, ctrlType, xactID string) {
+		_, err := f.makeChunkName(mainName, chunkNo, ctrlType, xactID)
+		assert.Error(t, err)
 	}
 
 	assertParseName := func(fileName, wantMainName string, wantChunkNo int, wantCtrlType, wantXactID string) {
@@ -271,10 +266,10 @@ func testChunkNameFormat(t *testing.T, f *Fs) {
 	assertMakeName(`fish.chunk._ext`, "fish", -1, "ext", "")
 	assertParseName(`fish.chunk._int`, "fish", -1, "int", "")
 
-	assertMakeNamePanics("fish", -1, "in", "")
-	assertMakeNamePanics("fish", -1, "up", "4")
-	assertMakeNamePanics("fish", -1, "x", "")
-	assertMakeNamePanics("fish", -1, "c", "1z")
+	assertInvalidName("fish", -1, "in", "")
+	assertInvalidName("fish", -1, "up", "4")
+	assertInvalidName("fish", -1, "x", "")
+	assertInvalidName("fish", -1, "c", "1z")
 
 	assertMakeName(`fish.chunk._ext_0000`, "fish", -1, "ext", "0")
 	assertMakeName(`fish.chunk._ext_0026`, "fish", -1, "ext", "26")
@@ -330,36 +325,36 @@ func testChunkNameFormat(t *testing.T, f *Fs) {
 	assertParseName(`fish.chunk._blkinfo..tmp_1234567890123456789.chunk._info.chunk._x..tmp_0000054321`, "", -1, "", "")
 
 	// attempts to make invalid chunk names
-	assertMakeNamePanics("fish", -1, "", "")          // neither data nor control
-	assertMakeNamePanics("fish", 0, "info", "")       // both data and control
-	assertMakeNamePanics("fish", -1, "metadata", "")  // control type too long
-	assertMakeNamePanics("fish", -1, "blockinfo", "") // control type way too long
-	assertMakeNamePanics("fish", -1, "2xy", "")       // first digit not allowed
-	assertMakeNamePanics("fish", -1, "123", "")       // all digits not allowed
-	assertMakeNamePanics("fish", -1, "Meta", "")      // only lower case letters allowed
-	assertMakeNamePanics("fish", -1, "in-fo", "")     // punctuation not allowed
-	assertMakeNamePanics("fish", -1, "_info", "")
-	assertMakeNamePanics("fish", -1, "info_", "")
-	assertMakeNamePanics("fish", -2, ".bind", "")
-	assertMakeNamePanics("fish", -2, "bind.", "")
+	assertInvalidName("fish", -1, "", "")          // neither data nor control
+	assertInvalidName("fish", 0, "info", "")       // both data and control
+	assertInvalidName("fish", -1, "metadata", "")  // control type too long
+	assertInvalidName("fish", -1, "blockinfo", "") // control type way too long
+	assertInvalidName("fish", -1, "2xy", "")       // first digit not allowed
+	assertInvalidName("fish", -1, "123", "")       // all digits not allowed
+	assertInvalidName("fish", -1, "Meta", "")      // only lower case letters allowed
+	assertInvalidName("fish", -1, "in-fo", "")     // punctuation not allowed
+	assertInvalidName("fish", -1, "_info", "")
+	assertInvalidName("fish", -1, "info_", "")
+	assertInvalidName("fish", -2, ".bind", "")
+	assertInvalidName("fish", -2, "bind.", "")
 
-	assertMakeNamePanics("fish", -1, "", "1")          // neither data nor control
-	assertMakeNamePanics("fish", 0, "info", "23")      // both data and control
-	assertMakeNamePanics("fish", -1, "metadata", "45") // control type too long
-	assertMakeNamePanics("fish", -1, "blockinfo", "7") // control type way too long
-	assertMakeNamePanics("fish", -1, "2xy", "abc")     // first digit not allowed
-	assertMakeNamePanics("fish", -1, "123", "def")     // all digits not allowed
-	assertMakeNamePanics("fish", -1, "Meta", "mnk")    // only lower case letters allowed
-	assertMakeNamePanics("fish", -1, "in-fo", "xyz")   // punctuation not allowed
-	assertMakeNamePanics("fish", -1, "_info", "5678")
-	assertMakeNamePanics("fish", -1, "info_", "999")
-	assertMakeNamePanics("fish", -2, ".bind", "0")
-	assertMakeNamePanics("fish", -2, "bind.", "0")
+	assertInvalidName("fish", -1, "", "1")          // neither data nor control
+	assertInvalidName("fish", 0, "info", "23")      // both data and control
+	assertInvalidName("fish", -1, "metadata", "45") // control type too long
+	assertInvalidName("fish", -1, "blockinfo", "7") // control type way too long
+	assertInvalidName("fish", -1, "2xy", "abc")     // first digit not allowed
+	assertInvalidName("fish", -1, "123", "def")     // all digits not allowed
+	assertInvalidName("fish", -1, "Meta", "mnk")    // only lower case letters allowed
+	assertInvalidName("fish", -1, "in-fo", "xyz")   // punctuation not allowed
+	assertInvalidName("fish", -1, "_info", "5678")
+	assertInvalidName("fish", -1, "info_", "999")
+	assertInvalidName("fish", -2, ".bind", "0")
+	assertInvalidName("fish", -2, "bind.", "0")
 
-	assertMakeNamePanics("fish", 0, "", "1234567890") // temporary suffix too long
-	assertMakeNamePanics("fish", 0, "", "123F4")      // uppercase not allowed
-	assertMakeNamePanics("fish", 0, "", "123.")       // punctuation not allowed
-	assertMakeNamePanics("fish", 0, "", "_123")
+	assertInvalidName("fish", 0, "", "1234567890") // temporary suffix too long
+	assertInvalidName("fish", 0, "", "123F4")      // uppercase not allowed
+	assertInvalidName("fish", 0, "", "123.")       // punctuation not allowed
+	assertInvalidName("fish", 0, "", "_123")
 }
 
 func testSmallFileInternals(t *testing.T, f *Fs) {
@@ -502,7 +497,9 @@ func testPreventCorruption(t *testing.T, f *Fs) {
 	}
 
 	billyChunkName := func(chunkNo int) string {
-		return f.makeChunkName(billyObj.Remote(), chunkNo, "", billyTxn)
+		name, err := f.makeChunkName(billyObj.Remote(), chunkNo, "", billyTxn)
+		require.NoError(t, err)
+		return name
 	}
 
 	err := f.Mkdir(ctx, billyChunkName(1))
@@ -555,7 +552,8 @@ func testPreventCorruption(t *testing.T, f *Fs) {
 	// recreate billy in case it was anyhow corrupted
 	willyObj := newFile("willy")
 	willyTxn := willyObj.(*Object).xactID
-	willyChunkName := f.makeChunkName(willyObj.Remote(), 1, "", willyTxn)
+	willyChunkName, err := f.makeChunkName(willyObj.Remote(), 1, "", willyTxn)
+	require.NoError(t, err)
 	f.opt.FailHard = false
 	willyChunk, err := f.NewObject(ctx, willyChunkName)
 	f.opt.FailHard = true
@@ -609,11 +607,13 @@ func testChunkNumberOverflow(t *testing.T, f *Fs) {
 
 	f.opt.FailHard = false
 	file, fileName, fileTxn := newFile(f, "wreaker")
-	wreak, _, _ := newFile(f.base, f.makeChunkName("wreaker", wreakNumber, "", fileTxn))
+	wreakName, err := f.makeChunkName("wreaker", wreakNumber, "", fileTxn)
+	require.NoError(t, err)
+	wreak, _, _ := newFile(f.base, wreakName)
 
 	f.opt.FailHard = false
 	fstest.CheckListingWithRoot(t, f, dir, nil, nil, f.Precision())
-	_, err := f.NewObject(ctx, fileName)
+	_, err = f.NewObject(ctx, fileName)
 	assert.Error(t, err)
 
 	f.opt.FailHard = true
@@ -648,7 +648,9 @@ func testMetadataInput(t *testing.T, f *Fs) {
 		filename := path.Join(dir, name)
 		require.True(t, len(contents) > 2 && len(contents) < minChunkForTest, description+" test data is correct")
 
-		part := testPutFile(ctx, t, f.base, f.makeChunkName(filename, 0, "", ""), "oops", "", true)
+		chunkName, err := f.makeChunkName(filename, 0, "", "")
+		require.NoError(t, err)
+		part := testPutFile(ctx, t, f.base, chunkName, "oops", "", true)
 		_ = testPutFile(ctx, t, f, filename, contents, "upload "+description, false)
 
 		obj, err := f.NewObject(ctx, filename)
@@ -713,7 +715,9 @@ func testFutureProof(t *testing.T, f *Fs) {
 	modTime := fstest.Time("2001-02-03T04:05:06.499999999Z")
 	putPart := func(name string, part int, data, msg string) {
 		if part > 0 {
-			name = f.makeChunkName(name, part-1, "", "")
+			var err error
+			name, err = f.makeChunkName(name, part-1, "", "")
+			require.NoError(t, err)
 		}
 		item := fstest.Item{Path: name, ModTime: modTime}
 		obj := fstests.PutTestContents(ctx, t, f.base, &item, data, true)

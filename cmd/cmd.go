@@ -487,7 +487,9 @@ func initConfig() {
 func resolveExitCode(err error) {
 	ctx := context.Background()
 	ci := fs.GetConfig(ctx)
-	atexit.Run()
+	if atexit.ProcessExitEnabled() {
+		atexit.Run()
+	}
 	if err == nil {
 		if ci.ErrorOnNoTransfer {
 			if accounting.GlobalStats().GetTransfers() == 0 {

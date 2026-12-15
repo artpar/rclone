@@ -2582,8 +2582,8 @@ func skipDestructiveChoose(ctx context.Context, subject any, action string) (ski
 		fs.Logf(nil, "Doing all %s operations from now on without asking", action)
 	case 'q':
 		fs.Logf(nil, "Quitting rclone now")
-		atexit.Run()
-		os.Exit(0)
+		skip = true
+		atexit.RequestProcessExit(0, 0)
 	default:
 		skip = true
 		fs.Errorf(nil, "Bad choice %c", i)
@@ -2608,7 +2608,7 @@ func SkipDestructive(ctx context.Context, subject any, action string) (skip bool
 	case ci.DryRun:
 		flag = "--dry-run"
 		skip = true
-	case ci.Interactive:
+	case ci.Interactive && atexit.ProcessExitEnabled():
 		flag = "--interactive"
 		interactiveMu.Lock()
 		defer interactiveMu.Unlock()

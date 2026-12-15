@@ -89,9 +89,7 @@ func testGetPut(t *testing.T, useMmap bool, unreliable bool) {
 	assert.Equal(t, 2, bp.InPool())
 	assert.Equal(t, 2, bp.Alloced())
 
-	assert.Panics(t, func() {
-		bp.Put(make([]byte, 1))
-	})
+	assert.Error(t, bp.Put(make([]byte, 1)))
 
 	bp.Flush()
 	assert.Equal(t, 0, bp.InUse())

@@ -57,12 +57,13 @@ func TestHashChunk2047(t *testing.T) { testChunk(t, 2047) }
 
 func TestSumCalledTwice(t *testing.T) {
 	d := dbhash.New()
-	assert.NotPanics(t, func() { d.Sum(nil) })
-	d.Reset()
-	assert.NotPanics(t, func() { d.Sum(nil) })
-	assert.NotPanics(t, func() { d.Sum(nil) })
 	_, _ = d.Write([]byte{1})
-	assert.Panics(t, func() { d.Sum(nil) })
+	first := d.Sum(nil)
+	assert.Equal(t, first, d.Sum(nil))
+	_, _ = d.Write([]byte{2})
+	want := dbhash.New()
+	_, _ = want.Write([]byte{1, 2})
+	assert.Equal(t, want.Sum(nil), d.Sum(nil))
 }
 
 func TestSize(t *testing.T) {

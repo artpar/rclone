@@ -2,6 +2,7 @@ package sync
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/artpar/rclone/fs/rc"
 )
@@ -58,5 +59,5 @@ func rcSyncCopyMove(ctx context.Context, in rc.Params, name string) (out rc.Para
 		}
 		return nil, MoveDir(ctx, dstFs, srcFs, deleteEmptySrcDirs, createEmptySrcDirs)
 	}
-	panic("unknown rcSyncCopyMove type")
+	return nil, fmt.Errorf("unknown sync operation %q", name)
 }

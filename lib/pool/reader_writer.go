@@ -317,11 +317,12 @@ func (rw *RW) Close() error {
 	rw.mu.Lock()
 	defer rw.mu.Unlock()
 	rw.signalWrite() // signal more data available
+	var err error
 	for _, page := range rw.pages {
-		rw.pool.Put(page)
+		err = errors.Join(err, rw.pool.Put(page))
 	}
 	rw.pages = nil
-	return nil
+	return err
 }
 
 // Size returns the number of bytes in the buffer

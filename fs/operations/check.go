@@ -95,7 +95,10 @@ func (c *checkMarch) DstOnly(dst fs.DirEntry) (recurse bool) {
 		}
 		return true
 	default:
-		panic("Bad object in DirEntries")
+		err := fmt.Errorf("unexpected directory entry type %T", dst)
+		fs.Errorf(dst, "%v", err)
+		_ = fs.CountError(c.ctx, err)
+		c.differences.Add(1)
 	}
 	return false
 }
@@ -114,7 +117,10 @@ func (c *checkMarch) SrcOnly(src fs.DirEntry) (recurse bool) {
 		// Do the same thing to the entire contents of the directory
 		return true
 	default:
-		panic("Bad object in DirEntries")
+		err := fmt.Errorf("unexpected directory entry type %T", src)
+		fs.Errorf(src, "%v", err)
+		_ = fs.CountError(c.ctx, err)
+		c.differences.Add(1)
 	}
 	return false
 }
@@ -197,7 +203,10 @@ func (c *checkMarch) Match(ctx context.Context, dst, src fs.DirEntry) (recurse b
 		c.report(dst, c.opt.MissingOnSrc, '-')
 
 	default:
-		panic("Bad object in DirEntries")
+		err := fmt.Errorf("unexpected directory entry type %T", src)
+		fs.Errorf(src, "%v", err)
+		_ = fs.CountError(c.ctx, err)
+		c.differences.Add(1)
 	}
 	return false
 }

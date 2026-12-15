@@ -796,6 +796,10 @@ func (f *Fs) listBin(ctx context.Context, dirPath string, depth int) (entries fs
 		return nil, err
 	}
 
+	if err := req.Error(); err != nil {
+		return nil, err
+	}
+
 	opts := rest.Opts{
 		Method:  "POST",
 		RootURL: metaURL,
@@ -857,7 +861,8 @@ func (f *Fs) listBin(ctx context.Context, dirPath string, depth int) (entries fs
 
 	// deserialize
 	for {
-		entry, err := t.NextRecord()
+		var entry fs.DirEntry
+		entry, err = t.NextRecord()
 		if err != nil {
 			break
 		}
@@ -1066,6 +1071,10 @@ func (f *Fs) CreateDir(ctx context.Context, path string) error {
 	}
 	metaURL, err := f.metaServer(ctx)
 	if err != nil {
+		return err
+	}
+
+	if err := req.Error(); err != nil {
 		return err
 	}
 
@@ -1387,6 +1396,10 @@ func (f *Fs) moveItemBin(ctx context.Context, srcPath, dstPath, opName string) e
 	req.WritePu32(0) // new revision
 	req.WriteString(f.opt.Enc.FromStandardPath(dstPath))
 	req.WritePu32(0) // dunno
+
+	if err := req.Error(); err != nil {
+		return err
+	}
 
 	opts := rest.Opts{
 		Method:  "POST",
@@ -2070,6 +2083,10 @@ func (o *Object) addFileMetaData(ctx context.Context, overwrite bool) error {
 		req.WritePu32(55)
 		req.Write(o.mrHash)
 		req.WritePu64(o.size)
+	}
+
+	if err := req.Error(); err != nil {
+		return err
 	}
 
 	opts := rest.Opts{

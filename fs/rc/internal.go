@@ -264,11 +264,9 @@ func rcQuit(ctx context.Context, in Params) (out Params, err error) {
 	}
 	exitCode := int(code)
 
-	go func(exitCode int) {
-		time.Sleep(time.Millisecond * 1500)
-		atexit.Run()
-		os.Exit(exitCode)
-	}(exitCode)
+	if !atexit.RequestProcessExit(exitCode, 1500*time.Millisecond) {
+		return nil, fmt.Errorf("core/quit is unavailable when rclone is embedded")
+	}
 
 	return nil, nil
 }

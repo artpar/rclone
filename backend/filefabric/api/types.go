@@ -212,15 +212,13 @@ type Item struct {
 }
 
 // ItemFields is a | separated list of fields in Item
-var ItemFields = mustFields(Item{})
+var ItemFields = fields(reflect.TypeOf(Item{}))
 
 // fields returns the JSON fields in use by opt as a | separated
 // string.
-func fields(opt any) (pipeTags string, err error) {
+func fields(defType reflect.Type) string {
 	var tags []string
-	def := reflect.ValueOf(opt)
-	defType := def.Type()
-	for i := range def.NumField() {
+	for i := range defType.NumField() {
 		field := defType.Field(i)
 		tag, ok := field.Tag.Lookup("json")
 		if !ok {
@@ -234,17 +232,7 @@ func fields(opt any) (pipeTags string, err error) {
 		}
 		tags = append(tags, tag)
 	}
-	return strings.Join(tags, "|"), nil
-}
-
-// mustFields returns the JSON fields in use by opt as a | separated
-// string. It panics on failure.
-func mustFields(opt any) string {
-	tags, err := fields(opt)
-	if err != nil {
-		panic(err)
-	}
-	return tags
+	return strings.Join(tags, "|")
 }
 
 // CustomPermissions is returned as part of GetFolderContentsResponse

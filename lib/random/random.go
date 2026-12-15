@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
+	"math/rand/v2"
 )
 
 // StringFn create a random string for test purposes using the random
@@ -13,20 +14,21 @@ import (
 //
 // Do not use these for passwords.
 func StringFn(n int, randReader io.Reader) string {
+	out := make([]byte, n)
+	if _, err := io.ReadFull(randReader, out); err != nil {
+		panic(fmt.Sprintf("internal error: failed to read from random reader: %v", err))
+	}
+	return formatString(out)
+}
+
+func formatString(out []byte) string {
 	const (
 		vowel     = "aeiou"
 		consonant = "bcdfghjklmnpqrstvwxyz"
 		digit     = "0123456789"
 	)
-	var (
-		pattern = []string{consonant, vowel, consonant, vowel, consonant, vowel, consonant, digit}
-		out     = make([]byte, n)
-		p       = 0
-	)
-	_, err := io.ReadFull(randReader, out)
-	if err != nil {
-		panic(fmt.Sprintf("internal error: failed to read from random reader: %v", err))
-	}
+	pattern := []string{consonant, vowel, consonant, vowel, consonant, vowel, consonant, digit}
+	p := 0
 	for i := range out {
 		source := pattern[p]
 		p = (p + 1) % len(pattern)
@@ -41,7 +43,11 @@ func StringFn(n int, randReader io.Reader) string {
 //
 // Do not use these for passwords.
 func String(n int) string {
-	return StringFn(n, cryptorand.Reader)
+	out := make([]byte, n)
+	for i := range out {
+		out[i] = byte(rand.Uint32())
+	}
+	return formatString(out)
 }
 
 // Password creates a crypto strong password which is just about

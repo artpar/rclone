@@ -959,7 +959,7 @@ func (o *Object) Hash(ctx context.Context, t hash.Type) (string, error) {
 		return hex.EncodeToString(o.encodedMetadata.Sha256Hash), nil
 	}
 
-	panic("Should never get here")
+	return "", hash.ErrUnsupported
 }
 
 // FindLeaf implements dircache.DirCacher.FindLeaf by successively walking through the folder hierarchy until

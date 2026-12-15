@@ -636,11 +636,12 @@ func (n *nonce) fromReader(in io.Reader) error {
 }
 
 // fromBuf fills the nonce from the buffer passed in
-func (n *nonce) fromBuf(buf []byte) {
+func (n *nonce) fromBuf(buf []byte) error {
 	read := copy((*n)[:], buf)
 	if read != fileNonceSize {
-		panic("buffer to short to read nonce")
+		return ErrorEncryptedFileTooShort
 	}
+	return nil
 }
 
 // carry 1 up the nonce from position i
@@ -812,7 +813,9 @@ func (c *Cipher) newDecrypter(rc io.ReadCloser) (*decrypter, error) {
 		return nil, fh.finishAndClose(ErrorEncryptedBadMagic)
 	}
 	// retrieve the nonce
-	fh.nonce.fromBuf(readBuf[fileMagicSize:])
+	if err := fh.nonce.fromBuf(readBuf[fileMagicSize:]); err != nil {
+		return nil, fh.finishAndClose(err)
+	}
 	fh.initialNonce = fh.nonce
 	return fh, nil
 }

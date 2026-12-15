@@ -137,10 +137,11 @@ func SetOpt(opt *rc.Options) {
 }
 
 // SetInitialJobID allows for setting jobID before starting any jobs.
-func SetInitialJobID(id int64) {
+func SetInitialJobID(id int64) error {
 	if !jobID.CompareAndSwap(0, id) {
-		panic("Setting jobID is only possible before starting any jobs")
+		return errors.New("setting job ID is only possible before starting any jobs")
 	}
+	return nil
 }
 
 // kickExpire makes sure Expire is running

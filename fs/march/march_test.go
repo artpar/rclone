@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	_ "github.com/artpar/rclone/backend/local"
 	"github.com/artpar/rclone/fs"
@@ -538,5 +539,39 @@ func TestMatchListings(t *testing.T) {
 			assert.Equal(t, test.dstOnly, dstOnly, test.what, "dstOnly differ")
 			assert.Equal(t, test.matches, matches, test.what, "matches differ")
 		})
+	}
+}
+
+func TestProcessJobDrainsListingsAfterOrderingError(t *testing.T) {
+	// Either listing can still be producing entries when matching fails.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	listEntries := func(names fs.DirEntries) listDirFn {
+		return func(_ string, callback fs.ListRCallback) error {
+			return callback(names)
+		}
+	}
+	src := fs.DirEntries{mockobject.New("b"), mockobject.New("a")}
+	var dst fs.DirEntries
+	for i := range 150 {
+		src = append(src, mockobject.New(fmt.Sprintf("z%03d", i)))
+		dst = append(dst, mockobject.New(fmt.Sprintf("z%03d", i)))
+	}
+	m := &March{
+		Ctx:        ctx,
+		Callback:   &marchTester{},
+		srcListDir: listEntries(src),
+		dstListDir: listEntries(dst),
+	}
+	result := make(chan error, 1)
+	go func() {
+		_, err := m.processJob(listDirJob{})
+		result <- err
+	}()
+	select {
+	case err := <-result:
+		require.ErrorContains(t, err, "out of order listing in source")
+	case <-ctx.Done():
+		t.Fatal("directory listing workers did not finish")
 	}
 }

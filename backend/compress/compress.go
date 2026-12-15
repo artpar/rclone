@@ -1436,7 +1436,7 @@ func (f *Fs) wrapInfo(src fs.ObjectInfo, newRemote string, size int64) *ObjectIn
 // Fs returns read only access to the Fs that this object is part of
 func (o *ObjectInfo) Fs() fs.Info {
 	if o.fs == nil {
-		panic("stub ObjectInfo")
+		return o.src.Fs()
 	}
 	return o.fs
 }

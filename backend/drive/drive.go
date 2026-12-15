@@ -1192,7 +1192,7 @@ func fixMimeType(mimeTypeIn string) string {
 		mimeTypeOut = mime.FormatMediaType(mediaType, param)
 	}
 	if mimeTypeOut == "" {
-		panic(fmt.Errorf("unable to fix MIME type %q", mimeTypeIn))
+		return mimeTypeIn
 	}
 	return mimeTypeOut
 }

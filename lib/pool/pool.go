@@ -230,14 +230,13 @@ func (bp *Pool) freeBuffer(mem []byte) {
 
 // Put returns the buffer to the buffer cache or frees it
 //
-// Note that if you try to return a buffer of the wrong size to Put it
-// will panic.
-func (bp *Pool) Put(buf []byte) {
+// It rejects buffers with a capacity different from the pool buffer size.
+func (bp *Pool) Put(buf []byte) error {
 	bp.mu.Lock()
 	defer bp.mu.Unlock()
 	buf = buf[0:cap(buf)]
 	if len(buf) != bp.bufferSize {
-		panic(fmt.Sprintf("Returning buffer sized %d but expecting %d", len(buf), bp.bufferSize))
+		return fmt.Errorf("returning buffer sized %d but expecting %d", len(buf), bp.bufferSize)
 	}
 	if len(bp.cache) < bp.poolSize {
 		bp.put(buf)
@@ -247,4 +246,5 @@ func (bp *Pool) Put(buf []byte) {
 	bp.inUse--
 	bp.updateMinFill()
 	bp.kickFlusher()
+	return nil
 }

@@ -751,7 +751,7 @@ func TestNonceFromBuf(t *testing.T) {
 	x.fromBuf(buf)
 	assert.Equal(t, nonce{'0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n'}, x)
 	buf = []byte("0123456789abcdefghijklm")
-	assert.Panics(t, func() { x.fromBuf(buf) })
+	assert.ErrorIs(t, x.fromBuf(buf), ErrorEncryptedFileTooShort)
 }
 
 func TestNonceIncrement(t *testing.T) {

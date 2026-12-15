@@ -68,6 +68,8 @@ func TestUnpad(t *testing.T) {
 		assert.Equal(t, test.err, actualErr, fmt.Sprintf("Unpad %d %q", test.n, test.in))
 		assert.Equal(t, result, []byte(nil))
 	}
-	assert.Panics(t, func() { _, _ = Unpad(1, []byte("")) }, "bad multiple")
-	assert.Panics(t, func() { _, _ = Unpad(256, []byte("")) }, "bad multiple")
+	_, err := Unpad(1, nil)
+	assert.Error(t, err)
+	_, err = Unpad(256, nil)
+	assert.Error(t, err)
 }

@@ -36,7 +36,7 @@ func init() {
 			if mime.TypeByExtension(ext) == "" {
 				err := mime.AddExtensionType(ext, t.mimeType)
 				if err != nil {
-					panic(err)
+					Errorf(nil, "registering MIME type for %q: %v", ext, err)
 				}
 			}
 		}

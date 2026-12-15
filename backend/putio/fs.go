@@ -132,18 +132,13 @@ func itoa(i int64) string {
 	return strconv.FormatInt(i, 10)
 }
 
-func atoi(a string) int64 {
-	i, err := strconv.ParseInt(a, 10, 64)
-	if err != nil {
-		panic(err)
-	}
-	return i
-}
-
 // CreateDir makes a directory with pathID as parent and name leaf
 func (f *Fs) CreateDir(ctx context.Context, pathID, leaf string) (newID string, err error) {
 	// defer log.Trace(f, "pathID=%v, leaf=%v", pathID, leaf)("newID=%v, err=%v", newID, &err)
-	parentID := atoi(pathID)
+	parentID, err := strconv.ParseInt(pathID, 10, 64)
+	if err != nil {
+		return "", err
+	}
 	var entry putio.File
 	err = f.pacer.Call(func() (bool, error) {
 		// fs.Debugf(f, "creating folder. part: %s, parentID: %d", leaf, parentID)
@@ -160,7 +155,10 @@ func (f *Fs) FindLeaf(ctx context.Context, pathID, leaf string) (pathIDOut strin
 		// that's the root directory
 		return pathID, true, nil
 	}
-	fileID := atoi(pathID)
+	fileID, err := strconv.ParseInt(pathID, 10, 64)
+	if err != nil {
+		return "", false, err
+	}
 	var children []putio.File
 	err = f.pacer.Call(func() (bool, error) {
 		// fs.Debugf(f, "listing file: %d", fileID)
@@ -201,7 +199,10 @@ func (f *Fs) List(ctx context.Context, dir string) (entries fs.DirEntries, err e
 	if err != nil {
 		return nil, err
 	}
-	parentID := atoi(directoryID)
+	parentID, err := strconv.ParseInt(directoryID, 10, 64)
+	if err != nil {
+		return nil, err
+	}
 	var children []putio.File
 	err = f.pacer.Call(func() (bool, error) {
 		// fs.Debugf(f, "listing files inside List: %d", parentID)
@@ -472,7 +473,10 @@ func (f *Fs) purgeCheck(ctx context.Context, dir string, check bool) (err error)
 	if err != nil {
 		return fmt.Errorf("Rmdir: %w", err)
 	}
-	dirID := atoi(directoryID)
+	dirID, err := strconv.ParseInt(directoryID, 10, 64)
+	if err != nil {
+		return err
+	}
 
 	if check {
 		// check directory empty

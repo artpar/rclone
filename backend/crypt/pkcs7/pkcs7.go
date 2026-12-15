@@ -28,9 +28,6 @@ func Pad(n int, buf []byte) []byte {
 	for range padding {
 		buf = append(buf, byte(padding))
 	}
-	if (len(buf) % n) != 0 {
-		panic("padding failed")
-	}
 	return buf
 }
 
@@ -38,7 +35,7 @@ func Pad(n int, buf []byte) []byte {
 // buf or an error if malformed.
 func Unpad(n int, buf []byte) ([]byte, error) {
 	if n <= 1 || n >= 256 {
-		panic("bad multiple")
+		return nil, errors.New("bad padding multiple")
 	}
 	length := len(buf)
 	if length == 0 {

@@ -553,13 +553,15 @@ func (f *Fs) getUploadBlock() []byte {
 }
 
 // putUploadBlock returns a block to the pool of size chunkSize
-func (f *Fs) putUploadBlock(buf []byte) {
+func (f *Fs) putUploadBlock(buf []byte) error {
 	buf = buf[:cap(buf)]
 	if len(buf) != int(f.opt.ChunkSize) {
-		panic("bad blocksize returned to pool")
+		f.bufferTokens <- nil
+		return fmt.Errorf("returned upload block has capacity %d, want %d", len(buf), f.opt.ChunkSize)
 	}
 	// fs.Debugf(f, "Returning upload block %p", buf)
 	f.bufferTokens <- buf
+	return nil
 }
 
 // Return an Object from a path

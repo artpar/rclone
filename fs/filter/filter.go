@@ -22,7 +22,7 @@ import (
 // This is the globally active filter
 //
 // This is accessed through GetConfig and AddConfig
-var globalConfig = mustNewFilter(nil)
+var globalConfig = &Filter{Opt: Opt}
 
 // OptionsInfo describes the Options in use
 var OptionsInfo = fs.Options{{
@@ -203,7 +203,7 @@ func NewFilter(opt *Options) (f *Filter, err error) {
 	if f.Opt.MaxAge.IsSet() {
 		f.ModTimeFrom = time.Now().Add(-time.Duration(f.Opt.MaxAge))
 		if !f.ModTimeTo.IsZero() && f.ModTimeTo.Before(f.ModTimeFrom) {
-			return nil, fmt.Errorf("filter: --min-age %q can't be larger than --max-age %q", opt.MinAge, opt.MaxAge)
+			return nil, fmt.Errorf("filter: --min-age %q can't be larger than --max-age %q", f.Opt.MinAge, f.Opt.MaxAge)
 		}
 		fs.Debugf(nil, "--max-age %v to %v", f.Opt.MaxAge, f.ModTimeFrom)
 	}
@@ -287,14 +287,6 @@ func parseHashFilter(hashFilter string) (k, n uint64, err error) {
 		k %= n
 	}
 	return k, n, nil
-}
-
-func mustNewFilter(opt *Options) *Filter {
-	f, err := NewFilter(opt)
-	if err != nil {
-		panic(err)
-	}
-	return f
 }
 
 // addDirGlobs adds directory globs from the file glob passed in

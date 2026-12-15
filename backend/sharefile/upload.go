@@ -10,6 +10,7 @@ import (
 	"crypto/md5"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -198,7 +199,7 @@ outer:
 			buf = buf[:n]
 			err = nil
 		} else if err != nil {
-			up.f.putUploadBlock(buf)
+			err = errors.Join(err, up.f.putUploadBlock(buf))
 			break outer
 		}
 
@@ -215,8 +216,8 @@ outer:
 		wg.Add(1)
 		transferChunk := func(part, offset int64, buf []byte, fileHash string) {
 			defer wg.Done()
-			defer up.f.putUploadBlock(buf)
 			err := up.transferChunk(ctx, part, offset, buf, fileHash)
+			err = errors.Join(err, up.f.putUploadBlock(buf))
 			if err != nil {
 				select {
 				case errs <- err:

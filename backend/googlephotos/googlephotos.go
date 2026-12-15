@@ -789,9 +789,9 @@ func (f *Fs) Mkdir(ctx context.Context, dir string) (err error) {
 	if pattern.isUpload {
 		f.uploadedMu.Lock()
 		d := fs.NewDir(strings.Trim(prefix, "/"), f.dirTime())
-		f.uploaded.AddEntry(d)
+		err := f.uploaded.AddEntry(d)
 		f.uploadedMu.Unlock()
-		return nil
+		return err
 	}
 	albumTitle := match[1]
 	_, err = f.getOrCreateAlbum(ctx, albumTitle)
@@ -1198,8 +1198,9 @@ func (o *Object) Update(ctx context.Context, in io.Reader, src fs.ObjectInfo, op
 	// Add upload to internal storage
 	if pattern.isUpload {
 		o.fs.uploadedMu.Lock()
-		o.fs.uploaded.AddEntry(o)
+		err := o.fs.uploaded.AddEntry(o)
 		o.fs.uploadedMu.Unlock()
+		return err
 	}
 	return nil
 }

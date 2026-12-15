@@ -5,6 +5,7 @@ package dbhash
 
 import (
 	"crypto/sha256"
+	"encoding"
 	"hash"
 )
 
@@ -12,17 +13,14 @@ const (
 	// BlockSize of the checksum in bytes.
 	BlockSize = sha256.BlockSize
 	// Size of the checksum in bytes.
-	Size              = sha256.BlockSize
-	bytesPerBlock     = 4 * 1024 * 1024
-	hashReturnedError = "hash function returned error"
+	Size          = sha256.BlockSize
+	bytesPerBlock = 4 * 1024 * 1024
 )
 
 type digest struct {
-	n           int // bytes written into blockHash so far
-	blockHash   hash.Hash
-	totalHash   hash.Hash
-	sumCalled   bool
-	writtenMore bool
+	n         int // bytes written into blockHash so far
+	blockHash hash.Hash
+	totalHash hash.Hash
 }
 
 // New returns a new hash.Hash computing the Dropbox checksum.
@@ -33,15 +31,13 @@ func New() hash.Hash {
 }
 
 // writeBlockHash writes the current block hash into the total hash
-func (d *digest) writeBlockHash() {
-	blockHash := d.blockHash.Sum(nil)
-	_, err := d.totalHash.Write(blockHash)
-	if err != nil {
-		panic(hashReturnedError)
+func (d *digest) writeBlockHash() error {
+	if _, err := d.totalHash.Write(d.blockHash.Sum(nil)); err != nil {
+		return err
 	}
-	// reset counters for blockhash
 	d.n = 0
 	d.blockHash.Reset()
+	return nil
 }
 
 // Write writes len(p) bytes from p to the underlying data stream. It returns
@@ -52,40 +48,43 @@ func (d *digest) writeBlockHash() {
 //
 // Implementations must not retain p.
 func (d *digest) Write(p []byte) (n int, err error) {
-	n = len(p)
 	for len(p) > 0 {
-		d.writtenMore = true
 		toWrite := min(bytesPerBlock-d.n, len(p))
-		_, err = d.blockHash.Write(p[:toWrite])
+		written, err := d.blockHash.Write(p[:toWrite])
+		n += written
+		d.n += written
 		if err != nil {
-			panic(hashReturnedError)
+			return n, err
 		}
-		d.n += toWrite
-		p = p[toWrite:]
-		// Accumulate the total hash
+		p = p[written:]
 		if d.n == bytesPerBlock {
-			d.writeBlockHash()
+			if err := d.writeBlockHash(); err != nil {
+				return n, err
+			}
 		}
 	}
 	return n, nil
 }
 
-// Sum appends the current hash to b and returns the resulting slice.
-// It does not change the underlying hash state.
-//
-// TODO(ncw) Sum() can only be called once for this type of hash.
-// If you call Sum(), then Write() then Sum() it will result in
-// a panic.  Calling Write() then Sum(), then Sum() is OK.
+// Sum appends the current hash to b without changing either SHA-256 state.
 func (d *digest) Sum(b []byte) []byte {
-	if d.sumCalled && d.writtenMore {
-		panic("digest.Sum() called more than once")
+	if d.n == 0 {
+		return d.totalHash.Sum(b)
 	}
-	d.sumCalled = true
-	d.writtenMore = false
-	if d.n != 0 {
-		d.writeBlockHash()
+	// Both states use crypto/sha256. Snapshot only the completed blocks,
+	// because the partial block may get more input after Sum.
+	state, err := d.totalHash.(encoding.BinaryMarshaler).MarshalBinary()
+	if err != nil {
+		return b
 	}
-	return d.totalHash.Sum(b)
+	total := sha256.New()
+	if err := total.(encoding.BinaryUnmarshaler).UnmarshalBinary(state); err != nil {
+		return b
+	}
+	if _, err := total.Write(d.blockHash.Sum(nil)); err != nil {
+		return b
+	}
+	return total.Sum(b)
 }
 
 // Reset resets the Hash to its initial state.
@@ -93,8 +92,6 @@ func (d *digest) Reset() {
 	d.n = 0
 	d.totalHash = sha256.New()
 	d.blockHash = sha256.New()
-	d.sumCalled = false
-	d.writtenMore = false
 }
 
 // Size returns the number of bytes Sum will return.

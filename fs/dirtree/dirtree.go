@@ -53,17 +53,18 @@ func (dt DirTree) AddDir(entry fs.DirEntry) {
 
 // AddEntry adds the entry and creates the parents for it regardless
 // of whether it is a file or a directory.
-func (dt DirTree) AddEntry(entry fs.DirEntry) {
+func (dt DirTree) AddEntry(entry fs.DirEntry) error {
 	switch entry.(type) {
 	case fs.Directory:
 		dt.AddDir(entry)
 	case fs.Object:
 		dt.Add(entry)
 	default:
-		panic("unknown entry type")
+		return fmt.Errorf("unknown directory entry type %T", entry)
 	}
 	remoteParent := parentDir(entry.Remote())
 	dt.checkParent("", remoteParent, nil)
+	return nil
 }
 
 // Find returns the DirEntry for filePath or nil if not found

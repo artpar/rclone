@@ -1059,7 +1059,7 @@ func (s *syncCopyMove) DstOnly(dst fs.DirEntry) (recurse bool) {
 			case s.deleteFilesCh <- x:
 			}
 		default:
-			panic(fmt.Sprintf("unexpected delete mode %d", s.deleteMode))
+			s.processError(fserrors.FatalError(fmt.Errorf("unexpected delete mode %d", s.deleteMode)))
 		}
 	case fs.Directory:
 		// Do the same thing to the entire contents of the directory
@@ -1072,7 +1072,7 @@ func (s *syncCopyMove) DstOnly(dst fs.DirEntry) (recurse bool) {
 		}
 		return true
 	default:
-		panic("Bad object in DirEntries")
+		s.processError(fserrors.FatalError(fmt.Errorf("unexpected directory entry type %T", dst)))
 
 	}
 	return false
@@ -1258,7 +1258,7 @@ func (s *syncCopyMove) SrcOnly(src fs.DirEntry) (recurse bool) {
 		s.markDirModified(x.Remote())
 		return true
 	default:
-		panic("Bad object in DirEntries")
+		s.processError(fserrors.FatalError(fmt.Errorf("unexpected directory entry type %T", src)))
 	}
 	return false
 }
@@ -1315,7 +1315,7 @@ func (s *syncCopyMove) Match(ctx context.Context, dst, src fs.DirEntry) (recurse
 		s.processError(err)
 		s.logger(ctx, operations.TransferError, src.(fs.ObjectInfo), dst.(fs.ObjectInfo), err)
 	default:
-		panic("Bad object in DirEntries")
+		s.processError(fserrors.FatalError(fmt.Errorf("unexpected directory entry type %T", src)))
 	}
 	return false
 }
